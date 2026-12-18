@@ -1,73 +1,14 @@
 import torch
 from torch import nn
-from torch.utils.data import DataLoader, Dataset
+from torch.utils.data import DataLoader
 import numpy as np
 import matplotlib.pyplot as plt
 from sklearn.preprocessing import StandardScaler
-from sklearn.model_selection import train_test_split
-from sklearn.metrics import mean_absolute_error, mean_absolute_percentage_error, mean_squared_error, r2_score
 import pandas as pd
-from tqdm import tqdm
 import os
 import optuna
 import json
-from RNN.trt import chunk_split, RobotDataset, ROBLSTM
-
-def objective(trial, current_features, targets_cols, df_train, df_val,  device, root_path):
-
-    sequence_length = trial.suggest_int("sequence_length", 5, 30, step=5)
-    hidden_dim = trial.suggest_categorical("hidden_dim", [32, 64, 128, 256])
-    num_layers = trial.suggest_int("num_layers", 1, 3)
-    dropout = trial.suggest_float("dropout", 0.0, 0.4, step=0.1)
-    lr = trial.suggest_float("lr", 1e-4, 1e-2, log=True)
-    batch_size = 32
-
-    train_dataset = RobotDataset(df_train, sequence_length, current_features, targets_cols)
-    val_dataset = RobotDataset(df_val, sequence_length, current_features, targets_cols)
-
-    train_loader = DataLoader(train_dataset, 
-                              batch_size=batch_size, 
-                              shuffle=True, 
-                              pin_memory=True,
-                              drop_last=True)
-    
-    val_loader = DataLoader(val_dataset, 
-                            batch_size=512, 
-                            shuffle=False)
-    
-    actual_input_dim = len(all_features)
-
-    model = ROBLSTM(
-        input_dim=actual_input_dim ,
-        hidden_dim=hidden_dim,
-        output_dim=len(targets_cols),
-        num_layers=num_layers,
-        dropout=dropout
-    )
-
-    model.to(device)
-
-    trial_folder = os.path.join(root_path, f"trial_{trial.number}")
-
-    os.makedirs(trial_folder, exist_ok=True)
-
-    optimizer = torch.optim.Adam(model.parameters(), lr=lr)
-    criterion = nn.MSELoss()
-    scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode="min", factor=0.5, patience=2)
-
-    train_losses, val_losses = model.fit(
-        op=optimizer,
-        criterion=criterion,
-        scheduler=scheduler,
-        train_loader=train_loader,
-        val_loader=val_loader,
-        epochs=10, 
-        root_path=trial_folder,
-        device=device,
-        patience=3,
-    )
-
-    return min(val_losses)
+from RNN.trt import ROBLSTM, RobotDataset, chunk_split, objective
 
 if __name__ == "__main__":
 

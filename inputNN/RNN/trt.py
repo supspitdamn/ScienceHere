@@ -61,7 +61,7 @@ def objective(trial, current_features, targets_cols, df_train, df_val,  device, 
                             batch_size=512, 
                             shuffle=False)
     
-    actual_input_dim = len(all_features)
+    actual_input_dim = len(current_features)
 
     model = ROBLSTM(
         input_dim=actual_input_dim ,
@@ -81,7 +81,7 @@ def objective(trial, current_features, targets_cols, df_train, df_val,  device, 
     criterion = nn.MSELoss()
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode="min", factor=0.5, patience=2)
 
-    train_losses, val_losses = model.fit(
+    _, val_losses = model.fit(
         op=optimizer,
         criterion=criterion,
         scheduler=scheduler,

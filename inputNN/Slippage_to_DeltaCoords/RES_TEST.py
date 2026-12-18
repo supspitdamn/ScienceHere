@@ -1,181 +1,26 @@
+from functools import partialmethod
+
 import pandas as pd
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 import torch.optim as optimizer
-import matplotlib.pyplot as plt
 from sklearn.model_selection import train_test_split
 from torch.utils.data import DataLoader, TensorDataset
-from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score, mean_absolute_percentage_error
 import numpy as np
 import os
 import optuna
 import datetime
 import json
-from tqdm import tqdm
 
 from best_NPM_config.models import MLP_RES as BaseMLP_RES
+from mlp_training import evaluate_regression, fit_with_scheduler
 
 
 class MLP_RES(BaseMLP_RES):
-    def teaching(self, epochs: int, op: torch.optim.Optimizer, scheduler: torch.optim.lr_scheduler.LRScheduler, train_loader: DataLoader, val_loader: DataLoader, save_path: str, model_state_dict: dict, verbose: bool = True, patience: int = 15, loss_func = None, lr: float = None, batch_size: int = None) -> float:
-
-        device = next(self.parameters()).device
-
-        log_txt_path = os.path.join(save_path, "LOG.txt")
-        trigger = 0
-
-        best_val_loss = float('inf') 
-        train_loss_res = []
-        val_loss_res = []
-        lr_history = []
-
-        with open(log_txt_path, "w", encoding="utf-8") as log_file:
-
-            log_file.write(f"Обучаемая сеть: {type(self).__name__}, стукутра: {"->".join(map(str,self.struct))}, оптимизатор - {type(op).__name__}, шаг обучения - {lr}, функция потерь - {type(loss_func).__name__}, Эпох обучения: {epochs}, Размер батча: {batch_size}\n")
-
-            for _ in range(0, epochs):
-
-                train_epoch_loss = 0
-                val_epoch_loss = 0
-
-                self.train()
-
-                train_bar = tqdm(train_loader)
-
-                for x, y in train_bar:
-
-                    x, y = x.to(device), y.to(device)
-
-                    res = self(x)
-
-                    loss = loss_func(res, y)
-
-                    op.zero_grad()
-                    loss.backward()
-                    op.step()
-
-                    train_epoch_loss += loss.item()
-
-                    train_bar.set_postfix({"Epoch [Обучение]" : f"{_+1}/{epochs}", "Loss" : f"{loss.item():.2f}"})
-                
-                avg_loss = train_epoch_loss/len(train_loader)
-
-                train_loss_res.append(avg_loss)
-
-                self.eval()
-
-                val_bar = tqdm(val_loader)
-
-                for x, y in val_bar:
-
-                    x, y = x.to(device), y.to(device)
-
-                    with torch.no_grad():
-
-                        res = self(x)
-                        loss = loss_func(res, y)
-                        val_epoch_loss += loss.item()
-                    
-                    val_bar.set_postfix({"Epoch [Валидация]" : f"{_+1}/{epochs}", "Loss" : f"{loss.item():.2f}"})
-                
-                avg_val_loss = val_epoch_loss/len(val_loader)
-                val_loss_res.append(avg_val_loss)
-
-                scheduler.step(avg_val_loss)
-
-                if avg_val_loss < best_val_loss:
-                    best_val_loss = avg_val_loss
-                    trigger = 0 
-
-                    model_state_dict["model"] = self.state_dict()
-                    model_state_dict["optimizer"] = op.state_dict()
-                    file_path = os.path.join(save_path, "MLPconfig.pth")
-                    torch.save(model_state_dict, file_path)
-                    
-                    log_file.write(f"-> Лучшая модель сохранена на эпохе {_} с лоссом {avg_val_loss:.6f}\n")
-                else:
-                    trigger += 1
-
-                lr_history.append(op.param_groups[0]['lr'])
-                log_str = f"Эпоха: {_}, Лосс обучения: {avg_loss}, Лосс валидации: {avg_val_loss}. Шаг обучения : {op.param_groups[0]['lr']}\n"
-
-                if _ % 5 == 0:
-                    log_file.write(log_str)
-
-                if _ % 20 == 0 and verbose:
-
-                    print(f"Эпоха: {_}, Лосс обучения: {avg_loss}")
-                    print(f"Эпоха: {_}, Лосс валидации: {avg_val_loss}")
-                
-                if trigger == patience:
-
-                    log_file.write(f"Остановка алг. Early Stopping\n")
-                    log_file.write(log_str)
-                    print(f"Останов. Эпоха : {_}, Лосс обучения: {avg_loss}")
-                    print(f"Останов. Эпоха : {_}, Лосс валидации: {avg_val_loss}")
-                    break
-
-            else:
-                log_file.write(f"Штатный останов на эпохе {_}\n")
-                log_file.write(f"Лосс обучения: {avg_loss},  Лосс валидации: {avg_val_loss}\n")
-                print(f"Запланированный конец обучения. Эпоха : {_}, Лосс обучения: {avg_loss}")
-                print(f"Запланированный конец обучения. Эпоха : {_}, Лосс валидации: {avg_val_loss}")
-            
-            
-        # График Loss
-        plt.figure(figsize=(10, 5))
-        plt.plot(train_loss_res, color="blue", label="Обучение")
-        plt.plot(val_loss_res, color="red", label="Валидация")
-        plt.legend(); plt.grid(True); plt.title("Кривые обучения")
-        plt.savefig(os.path.join(save_path, "Loss_MLP.png"), dpi=300, bbox_inches="tight")
-        if verbose: plt.show()
-        plt.close()
-
-        # График Learning Rate
-        plt.figure(figsize=(10, 5))
-        plt.plot(lr_history, color="green")
-        plt.title(f"Изменение шага обучения (LR). Последний: {op.param_groups[0]["lr"]}")
-        plt.xlabel("Эпохи"); plt.ylabel("LR"); plt.grid(True)
-        plt.yscale('log')
-        plt.savefig(os.path.join(save_path, "LR_history.png"), dpi=300, bbox_inches="tight")
-        if verbose: plt.show()
-        plt.close()
+    teaching = partialmethod(fit_with_scheduler, batch_progress=True)
     
-        return best_val_loss
-    
-    def evaluate(self, data_loader: DataLoader, save_path: str, name: str, device: str = "cpu") -> dict:
-
-        all_pred = []
-        all_true = []
-        self.eval()
-        for x, y in tqdm(data_loader, "Оценка результатов: "):
-
-            x, y = x.to(device), y.to(device)
-
-            with torch.no_grad():
-
-                predict = self.forward(x).detach().cpu().numpy()
-                true_value = y.detach().cpu().numpy()
-
-                all_true.append(true_value)
-                all_pred.append(predict)
-
-        all_pred = np.vstack(all_pred)
-        all_true = np.vstack(all_true)
-
-        with open(os.path.join(save_path, "LOG.txt"), "a", encoding="utf-8") as log_txt:
-
-            mse = mean_squared_error(all_pred, all_true, multioutput="raw_values")
-            mae = mean_absolute_error(all_pred, all_true, multioutput="raw_values")
-            r2 = r2_score(all_true, all_pred, multioutput="raw_values")
-            
-            if name == "test":
-                log_txt.write(20*"-"+"\n")
-                log_txt.write("Результаты для тестовой выборки:\n")
-                log_txt.write(f"Абсолютная ошибка (Дельта Х, Дельта У, Дельта Фи): {'  '.join(map(str, np.round(mae, 4)))}\n")
-
-        return {"MSE": tuple(mse), "MAE" : tuple(mae), "R2" : tuple(r2)}
+    evaluate = evaluate_regression
 
 timestamp_main = datetime.datetime.now().strftime("%d-%m-%Y_%H-%M-%S")
 
