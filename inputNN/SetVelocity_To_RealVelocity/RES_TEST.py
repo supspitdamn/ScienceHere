@@ -14,58 +14,10 @@ import datetime
 import json
 from tqdm import tqdm
 
-class ResBlock(nn.Module):
+from best_NPM_config.models import MLP_RES as BaseMLP_RES
 
-    def __init__(self, dim):
 
-        super().__init__()
-
-        self.ln1 = nn.LayerNorm(dim)
-        self.linear1 = nn.Linear(dim, dim)
-        self.relu = nn.LeakyReLU(0.01)
-
-        self.ln2 = nn.LayerNorm(dim)
-        self.linear2 = nn.Linear(dim, dim)
-
-    def forward(self, x):
-        identity = x
-
-        out = self.linear1(self.ln1(x))
-        out = self.relu(out)
-        out = self.linear2(self.ln2(out))
-        
-        out += identity
-        return self.relu(out)
-
-class MLP_RES(nn.Module):
-
-    def __init__(self, in_features, hidden_dim, num_blocks, out_features):
-
-        super().__init__()
-        self.input_norm = nn.LayerNorm(in_features)
-        self.in_proj = nn.Sequential(
-            nn.Linear(in_features, hidden_dim),
-            nn.LeakyReLU(0.01)
-        )
-        self.struct = [in_features, hidden_dim, num_blocks, out_features]
-
-        self.res_blocks = nn.ModuleList([ResBlock(hidden_dim) for _ in range(num_blocks)])
-        self.out_proj = nn.Linear(hidden_dim, out_features)
-    
-    def forward(self, vec: torch.Tensor):
-
-        vec = vec.float()
-
-        vec = self.input_norm(vec)
-
-        vec = self.in_proj(vec)
-
-        for block in self.res_blocks:
-
-            vec = block(vec)
-
-        return self.out_proj(vec)
-
+class MLP_RES(BaseMLP_RES):
     def teaching(self, epochs: int, op: torch.optim.Optimizer, scheduler: torch.optim.lr_scheduler.LRScheduler, train_loader: DataLoader, val_loader: DataLoader, save_path: str, model_state_dict: dict, verbose: bool = True, patience: int = 15, loss_func = None, lr: float = None, batch_size: int = None) -> float:
 
         device = next(self.parameters()).device
@@ -220,7 +172,7 @@ class MLP_RES(nn.Module):
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 print(f"Обучение на {device}")
 
-df_raw = pd.read_csv("C:\\Users\\User\\OneDrive\\Desktop\\УИРС\\SEM5\\filtered_robot_data.csv", encoding="cp1251", sep=";")
+df_raw = pd.read_csv(os.environ.get("NPM_RAW_DATA", "data/filtered_robot_data.csv"), encoding="cp1251", sep=";")
 
 for col in ["m1setvel", "m2setvel", "m3setvel", "m1vel", "m2vel", "m3vel"]:
     df_raw[col] = pd.to_numeric(df_raw[col], errors="coerce")

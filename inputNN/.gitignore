@@ -4,6 +4,18 @@
 **/trial*/
 **/peredelka_*/
 
+# Local data, outputs, and Python environments
+/data/
+/outputs/
+/.venv/
+/venv/
+/.env
+.idea/
+.vscode/
+build/
+dist/
+*.egg-info/
+
 __pycache__/
 *.py[cod]
 *$py.class
@@ -27,3 +39,9 @@ __pycache__/
 *.png
 *.jpg
 *.jpeg
+
+# The published preset uses these pretrained weights.
+!best_NPM_config/*/MLP_*/MLPconfig.pth
+!best_NPM_config/X/best_RNN_config.pth
+!best_NPM_config/Y/best_RNN_config.pth
+!best_NPM_config/Phi/best_RNN_config.pth

@@ -11,6 +11,8 @@ from tqdm import tqdm
 import os
 import optuna
 import json
+from best_NPM_config.models import ROBLSTM as BaseROBLSTM
+
 
 def chunk_split(df: pd.DataFrame, strat: str, group_cols: list[str], target_cols: list[str], train_size: float, random_seed: int = 67):
     df = df.copy()
@@ -93,9 +95,6 @@ def objective(trial, current_features, targets_cols, df_train, df_val,  device, 
 
     return min(val_losses)
 
-import numpy as np
-import torch
-from torch.utils.data import Dataset
 
 class RobotDataset(Dataset):
     def __init__(self, grouped_df, sequence_length, feature_cols, target_cols):
@@ -122,38 +121,7 @@ class RobotDataset(Dataset):
         
         return torch.tensor(x, dtype=torch.float32), torch.tensor(y, dtype=torch.float32)
 
-class ROBLSTM(nn.Module):
-
-    def __init__(self, input_dim, hidden_dim, output_dim, num_layers=2, dropout = 0.2):
-
-        super().__init__()
-
-        self.input_norm = nn.LayerNorm(input_dim)
-        
-        self.lstm = nn.LSTM(
-            input_size = input_dim,
-            hidden_size = hidden_dim,
-            num_layers = num_layers,
-            batch_first = True,
-            dropout = dropout if num_layers > 1 else 0.0
-        )
-
-        self.fc = nn.Linear(
-            hidden_dim, output_dim
-        )
-    
-    def forward(self, x):
-
-        x = self.input_norm(x)
-
-        lstm_out, _ = self.lstm(x)
-
-        last_time_step_out = lstm_out[:, -1, :]
-
-        out = self.fc(last_time_step_out)
-
-        return out
-
+class ROBLSTM(BaseROBLSTM):
     def fit(self, op, criterion, scheduler, train_loader, val_loader, epochs, root_path, device, patience = 10):
 
         train_loss_avg = []
@@ -306,15 +274,16 @@ class ROBLSTM(nn.Module):
 if __name__ == "__main__":
 
     # Подготовка данных
-    df = pd.read_csv(r"RNN\Phi\robot_data_with_chunks.csv")
+    df = pd.read_csv(os.environ.get("NPM_SEQUENCE_DATA", "data/robot_data_with_chunks.csv"))
 
     group_cols = ["surf_copy", "speedamp", "movedir"]
     full_group_cols = group_cols + ["unique_chunk_key"]
 
-    targets_cols = ["ypos"]
-    
-    home_folder = r"C:\Users\User\Documents\MyPythonProjects\inputNN\RNN\Y"
-
+    coordinate = os.environ.get("NPM_COORDINATE", "y").lower()
+    if coordinate not in ("x", "y"):
+        raise ValueError("NPM_COORDINATE: укажите x или y.")
+    targets_cols = [f"{coordinate}pos"]
+    home_folder = os.path.join("outputs", "rnn", coordinate)
     os.makedirs(home_folder, exist_ok=True)
 
     device = "cuda" if torch.cuda.is_available() else "cpu"

@@ -12,11 +12,13 @@ import os
 import optuna
 import datetime
 import json
+from best_NPM_config.models import MLP as BaseMLP
+
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 print(f"Обучение на {device}")
 
-df = pd.read_csv("C:\\Users\\User\\OneDrive\\Desktop\\УИРС\\SEM5\\filtered_robot_data.csv", encoding="cp1251", sep=";")
+df = pd.read_csv(os.environ.get("NPM_RAW_DATA", "data/filtered_robot_data.csv"), encoding="cp1251", sep=";")
 
 surf_cols = ["surf"]
 vel_cols = ["m1vel", "m2vel", "m3vel"]
@@ -56,30 +58,7 @@ train_dataset = TensorDataset(x_train, y_train)
 val_dataset = TensorDataset(x_val, y_val)
 test_dataset = TensorDataset(x_test, y_test)
 
-class MLP(nn.Module):
-
-    def __init__(self, *args):
-
-        super().__init__()
-        self.struct = args
-        self.__layers = nn.ModuleList()
-
-        for i in range(len(args) - 1):
-
-            self.__layers.append(nn.Linear(args[i], args[i+1]))
-
-            if i < len(args) - 2:
-
-                self.__layers.append(nn.ReLU())
-    
-    def forward(self, vec: torch.Tensor):
-
-        for layer in self.__layers:
-
-            vec = layer(vec)
-
-        return vec
-
+class MLP(BaseMLP):
     def teaching(self, epochs: int, op: torch.optim.Optimizer, train_loader: DataLoader, val_loader: DataLoader, save_path: str, model_state_dict: dict, verbose: bool = True, patience: int = 15, loss_func = None, lr: float = None, batch_size: int = None) -> float:
 
         device = next(self.parameters()).device
@@ -268,7 +247,7 @@ class MLP(nn.Module):
         return best_val_loss
 
 timestamp = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
-root_path = f".//SetVelocity_to_RealVelocity//MLP_study_{timestamp}"
+root_path = f".//SetVelocity_To_RealVelocity//MLP_study_{timestamp}"
 os.makedirs(root_path, exist_ok = True)
 
 study = optuna.create_study(direction="minimize")

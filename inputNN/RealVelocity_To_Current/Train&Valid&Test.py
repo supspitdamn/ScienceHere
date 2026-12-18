@@ -13,11 +13,13 @@ import os
 import optuna
 import datetime
 import json
+from best_NPM_config.models import MLP as BaseMLP
+
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 print(f"Обучение на {device}")
 
-df = pd.read_csv("C:\\Users\\User\\OneDrive\\Desktop\\УИРС\\SEM5\\filtered_robot_data.csv", encoding="cp1251", sep=";")
+df = pd.read_csv(os.environ.get("NPM_RAW_DATA", "data/filtered_robot_data.csv"), encoding="cp1251", sep=";")
 
 df = pd.get_dummies(df[["m1vel", "m2vel", "m3vel", "surf", "m1cur", "m2cur", "m3cur", "m1setvel", "m2setvel", "m3setvel"]], columns = ["surf"], prefix = "type_").astype(float)
 
@@ -55,30 +57,7 @@ test_loader = DataLoader(test_dataset, batch_size = batch_size, shuffle = True)
 
 df.info()
 
-class MLP(nn.Module):
-
-    def __init__(self, *args):
-
-        super().__init__()
-        self.struct = args
-        self.__layers = nn.ModuleList()
-
-        for i in range(len(args) - 1):
-
-            self.__layers.append(nn.Linear(args[i], args[i+1]))
-
-            if i < len(args) - 2:
-
-                self.__layers.append(nn.ReLU())
-    
-    def forward(self, vec: torch.Tensor):
-
-        for layer in self.__layers:
-
-            vec = layer(vec)
-
-        return vec
-
+class MLP(BaseMLP):
     def teaching(self, epochs: int, op: torch.optim.Optimizer, train_loader: DataLoader, val_loader: DataLoader, save_path: str, model_state_dict: dict, verbose: bool = True, patience: int = 15, loss_func = None, lr: float = None, batch_size: int = None) -> float:
 
         device = next(self.parameters()).device
@@ -293,11 +272,10 @@ data = {"train" : train_loader,
          "val" : val_loader,
            "test" : test_loader}
 
-best_struct = [7] + [best_trial.params["hidden_size"]]*best_trial.params["num_layers"] + [3]
-model = MLP(10,64,64,64,64,3).to(device)
-
-# best_trial_folder = f"MLP_{best_trial.number}_{'-'.join(map(str, best_struct))}_Adam_{best_trial.params['lr']}_MSELoss_Batch_{best_trial.params["batch_size"]}"
-best_weight_path = os.path.join(r"C:\Users\User\Documents\MyPythonProjects\inputNN\RealVelocity_To_Current\MLP_study_20260412_181402\MLP_34_7-64-64-64-64-3_Adam_0.0006238342122664613_MSELoss_Batch_64\MLPconfig.pth")
+best_struct = [len(features)] + [best_trial.params["hidden_size"]] * best_trial.params["num_layers"] + [len(targets)]
+model = MLP(*best_struct).to(device)
+best_trial_folder = f"MLP_{best_trial.number}_{'-'.join(map(str, best_struct))}_Adam_{best_trial.params['lr']}_MSELoss_Batch_{best_trial.params['batch_size']}"
+best_weight_path = os.path.join(root_path, best_trial_folder, "MLPconfig.pth")
 checkpoint = torch.load(best_weight_path, map_location=device)
 model.load_state_dict(checkpoint["model"])
 
@@ -313,4 +291,4 @@ for key, value in data.items():
     table_path = os.path.join(root_path, f"FINAL_MLP_metrics_{key}.csv")
     print(metrics_df)
     
-    # metrics_df.to_csv(table_path, index_label="Метрики", encoding="utf-8-sig")
+    metrics_df.to_csv(table_path, index_label="Метрики", encoding="utf-8-sig")

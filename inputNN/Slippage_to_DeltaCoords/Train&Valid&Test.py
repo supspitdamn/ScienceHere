@@ -13,6 +13,8 @@ import optuna
 import datetime
 import json
 from tqdm import tqdm
+from best_NPM_config.models import MLP_NORM as BaseMLP_NORM
+
 
 class LogCoshLoss(nn.Module):
 
@@ -24,36 +26,7 @@ class LogCoshLoss(nn.Module):
         diff = pred - target
         return torch.mean(torch.log(torch.cosh(diff)))
 
-class MLP_NORM(nn.Module):
-
-    def __init__(self, *args):
-
-        super().__init__()
-        self.struct = args
-        self.__layers = nn.ModuleList()
-
-        self.input_norm = nn.LayerNorm(args[0])
-
-        for i in range(len(args) - 1):
-
-            self.__layers.append(nn.Linear(args[i], args[i+1]))
-
-            if i < len(args) - 2:
-
-                self.__layers.append(nn.ReLU())
-    
-    def forward(self, vec: torch.Tensor):
-
-        vec = vec.float()
-
-        vec = self.input_norm(vec)
-
-        for layer in self.__layers:
-
-            vec = layer(vec)
-
-        return vec
-
+class MLP_NORM(BaseMLP_NORM):
     def teaching(self, epochs: int, op: torch.optim.Optimizer, scheduler: torch.optim.lr_scheduler.LRScheduler, train_loader: DataLoader, val_loader: DataLoader, save_path: str, model_state_dict: dict, verbose: bool = True, patience: int = 15, loss_func = None, lr: float = None, batch_size: int = None) -> float:
 
         device = next(self.parameters()).device
@@ -258,14 +231,14 @@ class MLP_NORM(nn.Module):
 if __name__ == "__main__":
 
     timestamp_main = datetime.datetime.now().strftime("%d-%m-%Y_%H-%M-%S")
-    root_dir = r"C:\Users\User\Documents\MyPythonProjects\inputNN\Slippage_to_DeltaCoords"
+    root_dir = "Slippage_to_DeltaCoords"
     root_path = os.path.join(root_dir, f"peredelka_modeli_izza_privat_{timestamp_main}")
     os.makedirs(root_path, exist_ok=True)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Обучение на {device}")
 
-    df = pd.read_csv("C:\\Users\\User\\OneDrive\\Desktop\\УИРС\\SEM5\\filtered_robot_data.csv", encoding="cp1251", sep=";")
+    df = pd.read_csv(os.environ.get("NPM_RAW_DATA", "data/filtered_robot_data.csv"), encoding="cp1251", sep=";")
     
     cols_to_use = ["m1vel", "m2vel", "m3vel", "surf", "m1cur", "m2cur", "m3cur", "w1slip", "w2slip", "w3slip", "vx", "vy", "omega"]
     df_filtered = df[cols_to_use].copy()
@@ -336,39 +309,7 @@ if __name__ == "__main__":
         current_feat_path = os.path.join(root_path, feat_folder_name)
         os.makedirs(current_feat_path, exist_ok=True)
 
-        # study = optuna.create_study(direction="minimize")
-
-        input_dim = len(features)
-        output_dim = len(targets)
-
-        # study.optimize(lambda trial: MLP_NORM.objective(trial, 
-        #                                            input_dim, 
-        #                                            output_dim, 
-        #                                            train_dataset, 
-        #                                            val_dataset, 
-        #                                            current_feat_path, 
-        #                                            device), 
-        #                                            n_trials=20)
-
-
-        # best_trial = study.best_trial
-        # best_struct = [input_dim] + [best_trial.params["hidden_size"]] * best_trial.params["num_layers"] + [output_dim]
-        folder_name = f"MODEL_{datetime.datetime.now().strftime("%d-%m-%Y_%H-%M-%S")}"
-        
-        best_weight_path = os.path.abspath(os.path.join(current_feat_path, folder_name, "MLPconfig.pth"))
-        print(best_weight_path)
-
-
-        # result = {
-        #     "features": features,
-        #     "best_trial": best_trial.number,
-        #     "best_loss": best_trial.value,
-        #     "params": best_trial.params,
-        #     "best_model_path": best_weight_path
-        # }
-
-        # with open(os.path.join(current_feat_path, "optuna_results.json"), "w", encoding="utf-8") as f:
-        #     json.dump(result, f, indent=4, ensure_ascii=False)
+        best_weight_path = os.path.join(current_feat_path, "MLPconfig.pth")
 
         model = MLP_NORM(10, 128, 128, 128, 3).to(device)
 
@@ -384,7 +325,7 @@ if __name__ == "__main__":
             "test": DataLoader(test_dataset, batch_size=512, shuffle=False)
         }
 
-        model.teaching(400, op, scheduler, loaders["train"], loaders["val"], root_path, 
+        model.teaching(400, op, scheduler, loaders["train"], loaders["val"], current_feat_path,
                        model_state_dict=model_state_dict, patience=25, loss_func=loss, verbose=True, lr=1e-3, batch_size=128)
         
         checkpoint = torch.load(best_weight_path, map_location=device)

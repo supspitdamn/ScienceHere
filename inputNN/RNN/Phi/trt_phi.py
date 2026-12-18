@@ -72,9 +72,9 @@ def objective(trial, current_features, targets_cols, df_train, df_val,  device, 
 if __name__ == "__main__":
 
     # Подготовка данных
-    df = pd.read_csv(r"C:\Users\User\OneDrive\Desktop\УИРС\SEM5\filtered_robot_data_csv.csv", encoding="cp1251", sep = ";")
+    df = pd.read_csv(os.environ.get("NPM_RAW_DATA", "data/filtered_robot_data.csv"), encoding="cp1251", sep = ";")
 
-    home_folder = r"C:\Users\User\Documents\MyPythonProjects\inputNN\RNN\Phi"
+    home_folder = "outputs/rnn/phi"
 
     os.makedirs(home_folder, exist_ok=True)
 

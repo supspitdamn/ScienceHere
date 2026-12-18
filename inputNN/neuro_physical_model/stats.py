@@ -6,8 +6,8 @@ import torch
 import matplotlib.pyplot as plt
 import itertools
 
-root_path = r"C:\Users\User\Documents\MyPythonProjects\inputNN\neuro_physical_model\NPM_comparison"
-df_info = pd.read_csv(r"RNN\Phi\robot_data_with_chunks.csv")
+root_path = os.environ.get("NPM_REPORT_DIR", "outputs/npm")
+df_info = pd.read_csv(os.environ.get("NPM_SEQUENCE_DATA", "data/robot_data_with_chunks.csv"))
 
 df_info.columns = [col.strip() for col in df_info.columns]
 
@@ -35,38 +35,39 @@ mean_value = torch.tensor(df_info[ordered_features_for_mean].values.astype(np.fl
 glued_relative_features = []
 
 plt.figure(figsize=(15, 8))
+x_columns = columns[4:][::-1]
+
 for i in range(df.shape[0]):
     row_values = df[columns].iloc[i].values
-    y_values = [row_values[idx] / (abs(mean_value[idx].item()) + 1e-8) for idx in range(len(columns))]
-    
+
+    y_values = [row_values[idx] / (abs(mean_value[idx].item()) + 1e-8) for idx in range(4, len(columns))][::-1]
+
     if i == 0:
         glued_relative_features = list(y_values)
-    
-    line, = plt.plot(columns, y_values, marker='o', linewidth=2, label=models[i])
+
+    line, = plt.plot(x_columns, y_values, marker='o', linewidth=2, label=models[i])
     line_color = line.get_color()
 
-    for idx, col in enumerate(columns):
-        val = y_values[idx]
-        base_step = 0.02
+    base_step = 0.02
+    direction_multiplier = 1 + (i // 2)
 
-        if i % 2 == 0:
-            direction_multiplier = 1 + (i // 2)
-            final_y = val + (base_step * direction_multiplier)
-            va_align = 'bottom'
-        else:
-            direction_multiplier = 1 + (i // 2)
-            final_y = val - (base_step * direction_multiplier)
-            va_align = 'top'
-            
+    if i % 2 == 0:
+        offset = base_step * direction_multiplier
+        va_align = 'bottom'
+    else:
+        offset = -base_step * direction_multiplier
+        va_align = 'top'
+
+    for idx, val in enumerate(y_values):
         plt.text(
             x=idx,
-            y=final_y,    
+            y=val + offset,
             s=f"{val:.2f}",
-            ha='center',                       
+            ha='center',
             va=va_align,
-            fontsize=8,             
+            fontsize=8,
             fontweight='bold',
-            color=line_color        
+            color=line_color
         )
 
 plt.legend(loc="best")
@@ -84,12 +85,12 @@ plt.figure(figsize=(11, 6))
 for i in range(df.shape[0]):
     row = df.iloc[i]
     y_values = []
-    
+
     for cat in categories:
         cat_cols = [col for col in columns if col.startswith(cat)]
         mean_val = row[cat_cols].mean()
         y_values.append(mean_val)
-        
+
     plt.plot(categories, y_values, marker='o', linewidth=2, label=models[i])
 
 plt.legend(loc="best")
@@ -153,6 +154,3 @@ plt.title("Сравнение R2 на изолированном обучени�
 plt.legend(loc="best")
 plt.tight_layout()
 plt.show()
-
-
-

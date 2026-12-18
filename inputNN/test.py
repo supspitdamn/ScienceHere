@@ -1,14 +1,22 @@
-import pandas as pd
-import matplotlib.pyplot as plt
-
-df = pd.read_csv(r"RNN\Phi\robot_data_with_chunks.csv")
+import argparse
 
 
-home_folder = r"C:\Users\User\Documents\MyPythonProjects\inputNN\RNN\Phi"
+def main():
+    import matplotlib.pyplot as plt
+    import pandas as pd
 
-plt.hist(df["ang"], bins = 100, align="mid")
-plt.xlabel("Угол, рад")
-plt.ylabel("Частота")
-plt.title("Курсовой угол")
-plt.show()
+    parser = argparse.ArgumentParser(description="Гистограмма курсового угла.")
+    parser.add_argument("--data", default="data/robot_data_with_chunks.csv")
+    args = parser.parse_args()
+    df = pd.read_csv(args.data)
+
+    plt.hist(df["ang"], bins=100, align="mid")
+    plt.xlabel("Угол, рад")
+    plt.ylabel("Частота")
+    plt.title("Курсовой угол")
+    plt.show()
+
+
+if __name__ == "__main__":
+    main()
 

@@ -3,7 +3,7 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 
-root_folder = r"C:\Users\User\Documents\MyPythonProjects\inputNN\Slippage_to_DeltaCoords"
+root_folder = os.environ.get("NPM_DELTA_REPORT_DIR", "Slippage_to_DeltaCoords")
 links_to_csv = []
 feature_names = []
 
