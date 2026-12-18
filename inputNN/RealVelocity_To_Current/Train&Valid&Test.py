@@ -1,3 +1,5 @@
+from functools import partialmethod
+
 import pandas as pd
 import torch
 import torch.nn as nn
@@ -7,13 +9,13 @@ import matplotlib.pyplot as plt
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 from torch.utils.data import DataLoader, TensorDataset
-from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score, mean_absolute_percentage_error
 import numpy as np
 import os
 import optuna
 import datetime
 import json
 from best_NPM_config.models import MLP as BaseMLP
+from mlp_training import evaluate_regression, mean_epoch_loss
 
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -76,42 +78,9 @@ class MLP(BaseMLP):
 
             for _ in epochs:
 
-                train_epoch_loss = 0
-                val_epoch_loss = 0
-
-                self.train()
-
-                for x, y in train_loader:
-
-                    x, y = x.to(device), y.to(device)
-
-                    res = self(x)
-
-                    loss = loss_func(res, y)
-
-                    op.zero_grad()
-                    loss.backward()
-                    op.step()
-
-                    train_epoch_loss += loss.item()
-                
-                avg_loss = train_epoch_loss/len(train_loader)
-
+                avg_loss = mean_epoch_loss(self, train_loader, loss_func, device, optimizer=op)
                 train_loss_res.append(avg_loss)
-
-                self.eval()
-
-                for x, y in val_loader:
-
-                    x, y = x.to(device), y.to(device)
-
-                    with torch.no_grad():
-
-                        res = self(x)
-                        loss = loss_func(res, y)
-                        val_epoch_loss += loss.item()
-                
-                avg_val_loss = val_epoch_loss/len(val_loader)
+                avg_val_loss = mean_epoch_loss(self, val_loader, loss_func, device)
                 val_loss_res.append(avg_val_loss)
 
                 if len(val_loss_res) > 1:
@@ -171,40 +140,7 @@ class MLP(BaseMLP):
         
         return min(val_loss_res)
     
-    def evaluate(self, data_loader: DataLoader, save_path: str, name: str, device: str = "cpu") -> dict:
-
-        all_pred = []
-        all_true = []
-        self.eval()
-        for x, y in data_loader:
-
-            x, y = x.to(device), y.to(device)
-
-            with torch.no_grad():
-
-                predict = self.forward(x).detach().cpu().numpy()
-                true_value = y.detach().cpu().numpy()
-
-                all_true.append(true_value)
-                all_pred.append(predict)
-
-        all_pred = np.vstack(all_pred)
-        all_true = np.vstack(all_true)
-
-        with open(os.path.join(save_path, "LOG.txt"), "w", encoding="utf-8") as log_txt:
-
-            mse = mean_squared_error(all_pred, all_true, multioutput="raw_values")
-            mae = mean_absolute_error(all_pred, all_true, multioutput="raw_values")
-            mape = mean_absolute_percentage_error(all_pred, all_true, multioutput="raw_values")
-            r2 = r2_score(all_true, all_pred, multioutput="raw_values")
-            
-            if name == "test":
-                log_txt.write(20*"-"+"\n")
-                log_txt.write("Результаты для тестовой выборки:\n")
-                log_txt.write(f"Абсолютная ошибка (M1, M2, M3): {'  '.join(map(str, np.round(mae, 4)))}\n")
-                log_txt.write(f"Относительная ошибка (M1, M2, M3): {'  '.join(map(str, np.round(mape * 100, 4)))}\n")
-
-        return {"MSE": tuple(mse), "MAE" : tuple(mae), "MAPE" : tuple(mape), "R2" : tuple(r2)}
+    evaluate = partialmethod(evaluate_regression, mape_reference="prediction", progress=False, log_mode="w")
     
     @staticmethod
 
