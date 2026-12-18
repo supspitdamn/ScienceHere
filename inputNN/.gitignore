@@ -1,8 +1,21 @@
+# Local artifacts from earlier experiments
 **/Seeking_for_best_features_*/
 **/MLP_study_*/
 **/MLP_RES_*/
 **/trial*/
 **/peredelka_*/
+
+# Local data, outputs, and Python environments
+/data/
+/outputs/
+/.venv/
+/venv/
+/.env
+.idea/
+.vscode/
+build/
+dist/
+*.egg-info/
 
 __pycache__/
 *.py[cod]
@@ -27,3 +40,6 @@ __pycache__/
 *.png
 *.jpg
 *.jpeg
+
+# The published preset uses these pretrained weights.
+!best_NPM_config/*/MLP_*/MLPconfig.pth
