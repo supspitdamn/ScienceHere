@@ -1,7 +1,7 @@
 import argparse
 from pathlib import Path
 
-from .config import MODEL_DIR, MODEL_NAMES, SURFACES, model_io
+from .config import DELTAS, INPUT_COLUMNS, MODEL_DIR, SURFACES
 
 
 def predict_csv(args):
@@ -9,7 +9,7 @@ def predict_csv(args):
     import pandas as pd
     import torch
 
-    from .inference import load_model
+    from .inference import load_cascade
 
     device = args.device
     if device == "auto":
@@ -21,44 +21,34 @@ def predict_csv(args):
     if args.batch_size < 1:
         raise ValueError("--batch-size должен быть больше нуля.")
 
-    inputs, outputs, window = model_io(args.model, args.model_dir)
     frame = pd.read_csv(args.input, sep=args.sep, encoding=args.encoding)
     columns = [
         name.replace("type_", "type__", 1)
         if name in SURFACES and name not in frame else name
-        for name in inputs
+        for name in INPUT_COLUMNS
     ]
-    missing = [expected for expected, column in zip(inputs, columns) if column not in frame]
+    missing = [expected for expected, column in zip(INPUT_COLUMNS, columns) if column not in frame]
     if missing:
         raise ValueError("В CSV отсутствуют столбцы: " + ", ".join(missing))
-    # RobotDataset trains recurrent models against the row after the window.
-    first_prediction = window if window > 1 else 0
-    if len(frame) <= first_prediction:
-        raise ValueError(f"В CSV должно быть не менее {first_prediction + 1} строк.")
+    if frame.empty:
+        raise ValueError("CSV должен содержать хотя бы одну строку данных.")
     values = frame[columns].to_numpy(dtype=np.float32)
     if not np.isfinite(values).all():
         raise ValueError("Входные признаки должны содержать конечные числа.")
 
-    prediction_columns = ["pred_" + name for name in outputs]
+    prediction_columns = ["pred_" + name for name in DELTAS]
     if any(column in frame for column in prediction_columns):
-        raise ValueError("Входной CSV уже содержит столбцы прогноза выбранной модели.")
-    model = load_model(args.model, args.model_dir, device)
+        raise ValueError("Входной CSV уже содержит столбцы прогноза.")
+    model = load_cascade(args.model_dir, device)
     predictions = []
-    starts = np.arange(len(frame) - first_prediction)
     with torch.inference_mode():
-        for start in range(0, len(starts), args.batch_size):
-            batch_starts = starts[start:start + args.batch_size]
-            if window == 1:
-                batch = values[batch_starts]
-            else:
-                batch = values[batch_starts[:, None] + np.arange(window)]
-            result = model(torch.from_numpy(batch).to(device))
-            if args.model == "cascade":
-                result = torch.cat(result[::-1], dim=1)
+        for start in range(0, len(values), args.batch_size):
+            batch = torch.from_numpy(values[start:start + args.batch_size]).to(device)
+            result = model(batch)
             predictions.append(result.cpu().numpy())
 
     result = pd.DataFrame(
-        np.concatenate(predictions), columns=prediction_columns, index=frame.index[first_prediction:],
+        np.concatenate(predictions), columns=prediction_columns, index=frame.index,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     frame.join(result).to_csv(args.output, index=False, encoding="utf-8-sig")
@@ -66,11 +56,11 @@ def predict_csv(args):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Запуск моделей из best_NPM_config.")
+    parser = argparse.ArgumentParser(description="Прогноз дельта-координат готовым каскадом.")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("list", help="показать модели и порядок столбцов")
+    commands.add_parser("list", help="показать входы и выходы каскада")
     predict = commands.add_parser("predict", help="добавить прогноз в CSV")
-    predict.add_argument("model", choices=MODEL_NAMES)
+    predict.add_argument("model", choices=("cascade",))
     predict.add_argument("--input", type=Path, required=True)
     predict.add_argument("--output", type=Path, required=True)
     predict.add_argument("--model-dir", type=Path, default=MODEL_DIR)
@@ -81,9 +71,7 @@ def main():
     args = parser.parse_args()
     try:
         if args.command == "list":
-            for name in MODEL_NAMES:
-                inputs, outputs, window = model_io(name)
-                print(f"{name} [{window}] {', '.join(inputs)} -> {', '.join(outputs)}")
+            print(f"cascade: {', '.join(INPUT_COLUMNS)} -> {', '.join(DELTAS)}")
         else:
             predict_csv(args)
     except (ImportError, OSError, ValueError, RuntimeError) as error:

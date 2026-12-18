@@ -1,3 +1,4 @@
+# Local artifacts from earlier experiments
 **/Seeking_for_best_features_*/
 **/MLP_study_*/
 **/MLP_RES_*/
@@ -42,6 +43,3 @@ __pycache__/
 
 # The published preset uses these pretrained weights.
 !best_NPM_config/*/MLP_*/MLPconfig.pth
-!best_NPM_config/X/best_RNN_config.pth
-!best_NPM_config/Y/best_RNN_config.pth
-!best_NPM_config/Phi/best_RNN_config.pth
