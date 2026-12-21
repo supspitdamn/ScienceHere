@@ -1,0 +1,24 @@
+# Геометрические параметры Robotino 4
+
+robotino:
+  wheels:
+    # Порядок колес
+    - name: m1
+      angle: 60.0
+
+    - name: m2
+      angle: 180.0
+
+    - name: m3
+      angle: 300.0
+
+  wheel_radius: 0.0625
+
+  # Расстояние от центра платформы до колес (м)
+  wheelbase_radius: 0.175
+  body:
+    # Высота (м)
+    height: 0.325
+
+    # Диаметр шасси (м)
+    diameter: 0.45
