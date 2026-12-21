@@ -6,7 +6,9 @@
   <description>Robotino neural simulator</description>
   <maintainer email="pyatkov.dim@gmail.com">supspitdamn</maintainer>
   <license>Apache-2.0</license>
-
+  
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
   <depend>rclpy</depend>
   <depend>geometry_msgs</depend>
   <depend>std_msgs</depend>

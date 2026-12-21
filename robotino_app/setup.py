@@ -6,12 +6,17 @@ setup(
     name=package_name,
     version='0.0.0',
     packages=find_packages(exclude=['test']),
+    package_data={
+	"robotino_app.core": ["robotino.yaml"]
+    },
     data_files=[
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
     ],
-    install_requires=['setuptools'],
+    install_requires=['setuptools',
+		      'numpy',
+		      'PyYAML'],
     zip_safe=True,
     maintainer='supspitdamn',
     maintainer_email='pyatkov.dim@gmail.com',
@@ -24,6 +29,8 @@ setup(
     },
     entry_points={
         'console_scripts': [
+	  "kinematics_node = "
+	  "robotino_app.nodes.kinematics_node:main"
         ],
     },
 )
