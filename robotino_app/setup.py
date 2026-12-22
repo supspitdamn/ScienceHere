@@ -30,7 +30,9 @@ setup(
     entry_points={
         'console_scripts': [
 	  "kinematics_node = "
-	  "robotino_app.nodes.kinematics_node:main"
+	  "robotino_app.nodes.kinematics_node:main",
+          "trajectory_node = "
+          "robotino_app.nodes.trajectory_node:main",
         ],
     },
 )

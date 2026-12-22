@@ -28,6 +28,8 @@ class KinematicsNode(Node):
             "Слушаем /cmd_vel пишем в /robotino_msgs/setvels"
         )
 
+        self._info_counter = 1
+
     def cmd_vel_callback(self, command : Twist):
         """
         Формируем ответ в топик /robotino_msgs/setvels\n
@@ -57,10 +59,16 @@ class KinematicsNode(Node):
                 float(setvels[2])
             ]
             self.setvel_publisher.publish(message)
-            self.get_logger().info(f"\n \
-                                     m1setvel: {setvels[0]}\n \
-                                     m2setvel: {setvels[1]}\n \
-                                     m3setvel: {setvels[2]}\n")
+            
+            if self._info_counter < 32:
+                self._info_counter += 1
+            else:
+                self.get_logger().info(f"\n \
+                                        m1setvel: {setvels[0]}\n \
+                                        m2setvel: {setvels[1]}\n \
+                                        m3setvel: {setvels[2]}\n")
+                self._info_counter = 1
+
         except ValueError as e:
 
             self.get_logger().error(str(e))
