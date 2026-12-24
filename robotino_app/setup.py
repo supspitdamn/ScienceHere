@@ -33,6 +33,8 @@ setup(
 	  "robotino_app.nodes.kinematics_node:main",
           "trajectory_node = "
           "robotino_app.nodes.trajectory_node:main",
+          "robotino_node = "
+          "robotino_app.nodes.robotino_node:main",
         ],
     },
 )
