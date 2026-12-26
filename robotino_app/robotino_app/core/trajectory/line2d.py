@@ -16,5 +16,5 @@ class Line2D(Trajectory):
             print(f"Ошибка в определении параметров траектории Line2D")
 
     def get_commands(self, t : float)->np.ndarray:
-
+        
         return np.array([self._vx, self._vy, 0])

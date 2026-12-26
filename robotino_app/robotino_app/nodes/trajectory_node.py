@@ -1,72 +1,70 @@
-from robotino_app.core.trajectory.line2d import Line2D
-from rclpy.node import Node
-import numpy as np
-from geometry_msgs.msg import Twist
 import rclpy
+from geometry_msgs.msg import Twist
+from rclpy.node import Node
+
+from robotino_msgs.msg import TrajectoryParams
+
+from robotino_app.core.trajectory.line2d import Line2D
+
 
 class TrajectoryPlannerNode(Node):
 
-    def __init__(self, duration : float, C : float, dir : float):
-
+    def __init__(self):
         super().__init__("trajectory_planner")
-        self.publisher = self.create_publisher(Twist,
-                                               "/cmd_vel",
-                                               10)
+        self._stop_timer = None
 
-        self.get_logger().info("Запущена нода планировщика\nНикого не слушаем и публикуем в /cmd_vel")
+        self._publisher = self.create_publisher(Twist, "/cmd_vel", 10)
+        self._subscription = self.create_subscription(
+            TrajectoryParams,
+            "/robotino_msgs/trajectory_params",
+            self.trajectory_params_callback,
+            10,
+        )
 
-        self._duration = duration
-        self._start_time = self.get_clock().now()
-        self._C = C
-        self._direction = dir
+        self.get_logger().info("Планировщик готов")
 
-        self._trajectory = Line2D(C = self._C,
-                                  dir = self._direction)
+    def trajectory_params_callback(self, msg: TrajectoryParams) -> None:
 
-        self.timer = self.create_timer(1 / 32.05, self.timer_callback)
+        self.get_logger().info(f"Длительность: {msg.duration}; Скорость : {msg.velocity}; Угол : {msg.direction_deg}")
+        self._cancel_stop_timer()
 
-    def timer_callback(self):
+        if msg.duration <= 0.0:
+            self._publisher.publish(Twist())
+            return
 
-        elapsed_seconds = (
-            self.get_clock().now() - self._start_time
-        ).nanoseconds * 1e-9
+        trajectory = Line2D(C=msg.velocity, dir=msg.direction_deg)
+        vx, vy, omega = trajectory.get_commands(0.0)
 
-        commands = None
-        msg = Twist()
+        command = Twist()
+        command.linear.x = float(vx)
+        command.linear.y = float(vy)
+        command.angular.z = float(omega)
+        self._publisher.publish(command)
 
-        if elapsed_seconds < self._duration:
+        self._stop_timer = self.create_timer(msg.duration, self._stop_run)
 
-            commands = self._trajectory.get_commands(elapsed_seconds)
+    def _cancel_stop_timer(self) -> None:
+        if self._stop_timer is not None:
+            self._stop_timer.cancel()
+            self.destroy_timer(self._stop_timer)
+            self._stop_timer = None
 
-        else:
+    def _stop_run(self) -> None:
+        self._cancel_stop_timer()
+        self._publisher.publish(Twist())
 
-           commands = (0.0, 0.0, 0.0)
+def main() -> None:
+    rclpy.init()
+    node = TrajectoryPlannerNode()
 
-        msg.linear.x = commands[0]
-        msg.linear.y = commands[1]
-        msg.angular.z = commands[2]
-
-        self.publisher.publish(msg)
-
-def main():
-    trajectoryPlanner = None
     try:
-
-        rclpy.init()
-
-        trajectoryPlanner = TrajectoryPlannerNode(5.0, 0.1, 90)
-
-        rclpy.spin(trajectoryPlanner)
-
+        rclpy.spin(node)
     except KeyboardInterrupt:
-
-        print("Остановка ноды траектории")
-
+        pass
     finally:
+        node.destroy_node()
+        rclpy.try_shutdown()
 
-        if trajectoryPlanner is not None:
-            trajectoryPlanner.destroy_node()
 
-        if rclpy.ok():
-
-            rclpy.shutdown()
+if __name__ == "__main__":
+    main()

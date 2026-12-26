@@ -17,7 +17,7 @@ def predict_states(m1setvel : float, m2setvel : float, m3setvel : float, surface
     m**X**vel - ``м/с``, m**X**cur - ``А``, w**X**slip - ``None``, vx - ``м/с``, vy - ``м/с``,
     omega - ``рад/c``\n
     """
-
+    
     device = next(predictor.parameters()).device
     surface_encoded = [1 if i == surface - 1 else 0 for i in range(4)]
 

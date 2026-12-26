@@ -59,7 +59,8 @@ def build_kinematics_matrix():
         [-np.sin(np.deg2rad(angles[2])), np.cos(np.deg2rad(angles[2])), L]
     ],
     dtype=float,) / R
-    return mtr
+
+    return 25 * mtr
 
 KINEMATIC_MATRIX = build_kinematics_matrix()
 

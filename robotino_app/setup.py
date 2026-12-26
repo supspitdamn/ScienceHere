@@ -10,9 +10,10 @@ setup(
 	"robotino_app.core": ["robotino.yaml"]
     },
     data_files=[
-        ('share/ament_index/resource_index/packages',
-            ['resource/' + package_name]),
-        ('share/' + package_name, ['package.xml']),
+     ("share/ament_index/resource_index/packages", ["resource/" + package_name]),
+     ("share/" + package_name, ["package.xml"]),
+     ("share/robotino_app/launch", ["launch/robotino.launch.py"]),
+     ("share/robotino_app/config", ["config/map.yaml", "config/robotino.yaml"]),
     ],
     install_requires=['setuptools',
 		      'numpy',
@@ -35,6 +36,8 @@ setup(
           "robotino_app.nodes.trajectory_node:main",
           "robotino_node = "
           "robotino_app.nodes.robotino_node:main",
+	  "app_node = "
+	  "robotino_app.gui.app:app_init"
         ],
     },
 )

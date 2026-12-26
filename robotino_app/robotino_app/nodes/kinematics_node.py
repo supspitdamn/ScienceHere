@@ -59,15 +59,12 @@ class KinematicsNode(Node):
                 float(setvels[2])
             ]
             self.setvel_publisher.publish(message)
-            
-            if self._info_counter < 32:
-                self._info_counter += 1
-            else:
-                self.get_logger().info(f"\n \
-                                        m1setvel: {setvels[0]}\n \
-                                        m2setvel: {setvels[1]}\n \
-                                        m3setvel: {setvels[2]}\n")
-                self._info_counter = 1
+
+
+            self.get_logger().info(f"\n \
+                                    m1setvel: {setvels[0]}\n \
+                                    m2setvel: {setvels[1]}\n \
+                                    m3setvel: {setvels[2]}\n")
 
         except ValueError as e:
 

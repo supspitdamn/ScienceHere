@@ -1,0 +1,21 @@
+schema_version: 1
+
+trajectory_types:
+
+  line:
+
+    label: "Прямая"
+
+    parameters:
+
+      - key: duration
+        label: "Время"
+        unit: "с"
+
+      - key: velocity
+        label: "Скорость"
+        unit: "м/с"
+
+      - key: direction_deg
+        label: "Направление"
+        unit: "°"
