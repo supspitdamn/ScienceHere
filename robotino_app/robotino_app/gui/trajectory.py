@@ -1,42 +1,77 @@
+from math import cos, radians, sin
+
 from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QColor, QPen, QBrush
-from PyQt5.QtWidgets import QGraphicsLineItem, QGraphicsEllipseItem
-from math import radians, sin, cos, pi
+from PyQt5.QtGui import QBrush, QColor, QPainterPath, QPen
+from PyQt5.QtWidgets import QGraphicsEllipseItem, QGraphicsPathItem
 
-class TrajectoryItem(QGraphicsLineItem):
 
+class TrajectoryItem(QGraphicsPathItem):
     def __init__(self):
-
         super().__init__()
 
-        self._color = QColor("#174EA6")
-        self._pen = QPen(self._color)
-        self._pen.setWidth(2)
-        self._pen.setStyle(Qt.PenStyle.DashLine)
-        self._pen.setCosmetic(True)
-        self.setPen(self._pen)
+        color = QColor("#174EA6")
+
+        pen = QPen(color)
+        pen.setWidth(2)
+        pen.setStyle(Qt.PenStyle.DashLine)
+        pen.setCosmetic(True)
+
+        self.setPen(pen)
         self.setZValue(5)
 
-        self._end_point_radius = 0.08
-        self._end_point = QGraphicsEllipseItem(-self._end_point_radius,
-                                               -self._end_point_radius,
-                                               2 * self._end_point_radius,
-                                               2 * self._end_point_radius,
-                                               self)
+        self._marker_radius = 0.08
+        self._marker_brush = QBrush(color)
+        self._waypoint_markers = []
 
-        self._end_point.setBrush(QBrush(self._color))
-        self._end_point.setPen(QPen(Qt.NoPen))
-        self._end_point.hide()
+    def set_route(
+        self,
+        start: tuple[float, float],
+        waypoints: list[tuple[float, float]],
+    ):
+        path = QPainterPath()
 
+        if waypoints:
+            x_start, y_start = start
+            path.moveTo(x_start, -y_start)
 
-    def set_plan(self, speed: float, duration: float, angle_deg: float, start: tuple[float, float] = (0.0, 0.0)):
+            for x, y in waypoints:
+                path.lineTo(x, -y)
+
+        self.setPath(path)
+        self._update_markers(waypoints)
+
+    def _update_markers(self, waypoints: list[tuple[float, float]]):
+        radius = self._marker_radius
+
+        while len(self._waypoint_markers) < len(waypoints):
+            marker = QGraphicsEllipseItem(
+                -radius, -radius, 2 * radius, 2 * radius, self
+            )
+            marker.setBrush(self._marker_brush)
+            marker.setPen(QPen(Qt.PenStyle.NoPen))
+            self._waypoint_markers.append(marker)
+
+        for marker, (x, y) in zip(self._waypoint_markers, waypoints):
+            marker.setPos(x, -y)
+            marker.show()
+
+        for marker in self._waypoint_markers[len(waypoints):]:
+            marker.hide()
+
+    def set_plan(
+        self,
+        speed: float,
+        duration: float,
+        angle_deg: float,
+        start: tuple[float, float] = (0.0, 0.0),
+    ):
+        
         x_start, y_start = start
         distance = speed * duration
         angle = radians(angle_deg)
 
-        x_end = x_start + distance * cos(angle)
-        y_end = y_start + distance * sin(angle)
-
-        self.setLine(x_start, -y_start, x_end, -y_end)
-        self._end_point.setPos(x_end, -y_end)
-        self._end_point.show()
+        finish = (
+            x_start + distance * cos(angle),
+            y_start + distance * sin(angle),
+        )
+        self.set_route(start, [finish])

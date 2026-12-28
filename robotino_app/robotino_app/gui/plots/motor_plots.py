@@ -114,7 +114,7 @@ class MotorPlotsWidget(QWidget):
         self.slip_plot.set_data(times, [values[motor] for values in slips])
 
         # Здесь передавай новым графикам время и данные выбранного колеса.
-        
+
     def get_samples(self):
         return tuple(self._samples)
 
@@ -125,6 +125,6 @@ class MotorPlotsWidget(QWidget):
         self._last_stamp_ns = None
         self._samples.clear()
 
-        self.speed_plot.set_data([], [])
+        self.speed_plot.set_data([], [], [])
         self.current_plot.set_data([], [])
         self.slip_plot.set_data([], [])

@@ -15,8 +15,6 @@ from .interaction import (
     HideRobotinoButton,
     PauseButton,
     ResetButton,
-    SelectAngle,
-    SelectDuration,
     SelectSpeed,
     StartButton,
 )
@@ -24,11 +22,13 @@ from .map import MapView
 from .path import RobotinoPathItem
 from .plots.motor_plots import MotorPlotsWidget
 from .robotino import RobotinoImg
+from .route_editor import RouteEditor
 from .trajectory import TrajectoryItem
 
 
 class MainWindow(QMainWindow):
-    start_requested = pyqtSignal(str, float, float, float)
+    route_requested = pyqtSignal(float, object)
+    resume_requested = pyqtSignal()
     reset_requested = pyqtSignal()
     pause_requested = pyqtSignal()
 
@@ -49,26 +49,15 @@ class MainWindow(QMainWindow):
         scene.addItem(self.robotino)
         scene.addItem(self.trajectory)
         scene.addItem(self.robotino_path)
-
         self.update_robotino_position(0.0, 0.0)
-        self.trajectory.hide()
 
         selector = self.motor_plots.motor_selector
         selector.currentIndexChanged.connect(self.robotino.highlight_wheel)
         self.robotino.highlight_wheel(selector.currentIndex())
 
         self.speed = SelectSpeed()
-        self.duration = SelectDuration()
-        self.angle = SelectAngle()
-
-        angle_value = QLabel(f"{self.angle.value()}°")
-        self.angle.valueChanged.connect(
-            lambda value: angle_value.setText(f"{value}°")
-        )
-
-        angle_row = QHBoxLayout()
-        angle_row.addWidget(self.angle, 1)
-        angle_row.addWidget(angle_value)
+        self.route_editor = RouteEditor(map_config)
+        self.route_editor.waypoints_changed.connect(self.update_route_preview)
 
         self.start_button = StartButton()
         self.pause_button = PauseButton()
@@ -94,8 +83,8 @@ class MainWindow(QMainWindow):
         panel = QWidget()
         form = QFormLayout(panel)
         form.addRow("Скорость", self.speed)
-        form.addRow("Время", self.duration)
-        form.addRow("Угол", angle_row)
+        form.addRow(QLabel("Точки маршрута"))
+        form.addRow(self.route_editor)
         form.addRow(buttons)
         form.addRow(self.hide_robotino_button)
         form.addRow(self.save_csv_button)
@@ -108,19 +97,25 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
 
     def on_start_clicked(self):
-        duration = self.duration.value()
+        if self._resume_pending:
+            self._resume_pending = False
+            self.motor_plots.resume()
+            self.resume_requested.emit()
+            self.pause_button.setEnabled(True)
+            return
+
+        points = self.route_editor.get_waypoints()
         speed = self.speed.value()
-        angle = float(self.angle.value())
 
-        if not self._resume_pending:
-            self.trajectory.set_plan(
-                speed, duration, angle, start=self._robotino_position
+        if not points or speed <= 0.0:
+            QMessageBox.information(
+                self, "Маршрут", "Добавь точки и задай скорость больше нуля."
             )
-            self.trajectory.show()
+            return
 
-        self._resume_pending = False
-        self.motor_plots.resume()
-        self.start_requested.emit("Линия", duration, speed, angle)
+        # Перед запуском строим план от текущего центра Robotino.
+        self.update_route_preview()
+        self.route_requested.emit(speed, points)
         self.pause_button.setEnabled(True)
 
     def on_pause_clicked(self):
@@ -130,9 +125,9 @@ class MainWindow(QMainWindow):
         self.pause_button.setEnabled(False)
 
     def on_reset_clicked(self):
-        # Очищаем след перед сбросом позиции, а графики — после запроса.
+        # Очищаем маршрут и след, запрашиваем сброс позиции, затем чистим графики.
         self._resume_pending = False
-        self.trajectory.hide()
+        self.route_editor.clear()
         self.robotino_path.clear()
         self.reset_requested.emit()
         self.pause_button.setEnabled(False)
@@ -177,3 +172,9 @@ class MainWindow(QMainWindow):
 
     def update_motor_plots(self, msg):
         self.motor_plots.append_state(msg)
+
+    def update_route_preview(self):
+        self.trajectory.set_route(
+            start=self._robotino_position,
+            waypoints=self.route_editor.get_waypoints(),
+        )

@@ -12,7 +12,7 @@ from robotino_app.nodes.app_node import AppNode
 
 
 def app_init() -> int:
-    
+
     app = QApplication(sys.argv)
     config_dir = Path(__file__).resolve().parents[2] / "config"
 
@@ -33,14 +33,14 @@ def app_init() -> int:
 
         window = MainWindow(map_config, robotino_config)
 
-        window.start_requested.connect(node.start_run)
-        window.reset_requested.connect(node.reset_position)
+        window.route_requested.connect(node.start_route)
+        window.resume_requested.connect(node.resume_route)
         window.pause_requested.connect(node.pause_run)
-
-        node.on_state_received = window.motor_plots.append_state
+        window.reset_requested.connect(node.reset_position)
 
         node.on_position_changed = window.update_robotino_position
-
+        node.on_state_received = window.update_motor_plots
+        
         def spin_ros():
 
             if not rclpy.ok():

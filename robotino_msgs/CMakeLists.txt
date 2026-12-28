@@ -15,6 +15,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
 "msg/Surface.msg"
 "msg/RobotinoState.msg"
 "msg/TrajectoryParams.msg"
+"msg/TrajectoryRoute.msg"
 DEPENDENCIES std_msgs
 )
 

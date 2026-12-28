@@ -1,7 +1,7 @@
 from robotino_app.core.inference.predictor import predict_states
 from rclpy.node import Node
 import rclpy
-from robotino_msgs.msg import RobotinoState, Surface, WheelSetpoints
+from robotino_msgs.msg import WheelSetpoints, Surface, RobotinoState
 import numpy as np
 
 class Robotino(Node):
