@@ -1,6 +1,7 @@
 from PyQt5.QtGui import QBrush, QPen, QColor
 from PyQt5.QtWidgets import QPushButton, QSlider, QDoubleSpinBox, QFormLayout
 from PyQt5.QtCore import Qt
+
 class StartButton(QPushButton):
 
     def __init__(self, parent=None):
@@ -24,6 +25,12 @@ class HideRobotinoButton(QPushButton):
     def __init__(self, parent=None):
 
         super().__init__("Спрятать Robotino", parent)
+
+class ExportCSVButton(QPushButton):
+
+    def __init__(self, parent=None):
+
+        super().__init__("Экспорт .csv", parent)
 
 class SelectAngle(QSlider):
 

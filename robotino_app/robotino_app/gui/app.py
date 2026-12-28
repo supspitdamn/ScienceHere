@@ -12,6 +12,7 @@ from robotino_app.nodes.app_node import AppNode
 
 
 def app_init() -> int:
+    
     app = QApplication(sys.argv)
     config_dir = Path(__file__).resolve().parents[2] / "config"
 
