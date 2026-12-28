@@ -10,6 +10,7 @@ class AppNode(Node):
 
     def __init__(self, map_config: dict):
 
+        self._on_state_received = None
         self._paused_plan = None
         self._current_plan = None
         self._run_started_at = None
@@ -66,7 +67,7 @@ class AppNode(Node):
     def pause_run(self):
 
         if self._current_plan is None or self._run_started_at is None:
-            
+
             return
 
         name, duration, velocity, direction_deg = self._current_plan
@@ -121,6 +122,9 @@ class AppNode(Node):
         self._trajectory_publisher.publish(msg)
 
     def state_change_callback(self, msg: RobotinoState) -> None:
+
+        if self.on_state_received is not None:
+            self.on_state_received(msg)
 
         if not self._run_active:
             return

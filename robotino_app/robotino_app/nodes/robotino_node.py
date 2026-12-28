@@ -37,14 +37,15 @@ class Robotino(Node):
 
     def renew_surface(self, msg : Surface):
 
-        self._surface_cmd = msg.value if msg.value else 1
+        self._surface_cmd = msg.value
         self.process_query()
 
-    def process_query(self)->None:
+    def process_query(self):
 
         msg = RobotinoState()
 
-        self.get_logger().info("Robotino движется!")
+        msg.header.stamp = self.get_clock().now().to_msg()
+
 
         if not any(self._speed_cmd) or self._surface_cmd is None:
 
@@ -60,10 +61,8 @@ class Robotino(Node):
             return
 
         cmd = self._speed_cmd + [self._surface_cmd]
-
         states = predict_states(*cmd)
 
-        msg.header.stamp = self.get_clock().now().to_msg()
         msg.set_velocity = self._speed_cmd
         msg.velocity = states[0:3].tolist()
         msg.current = states[3:6].tolist()
@@ -71,6 +70,7 @@ class Robotino(Node):
         msg.delta_x = float(states[9])
         msg.delta_y = float(states[10])
         msg.delta_yaw = float(states[11])
+
         self.get_logger().info(
             f"вход модели={cmd}, выход vx/vy/omega={states[9:12].tolist()}"
         )

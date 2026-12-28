@@ -15,6 +15,8 @@ from .path import RobotinoPathItem
 from .robotino import RobotinoImg
 from .trajectory import TrajectoryItem
 
+from .plots.motor_plots import MotorPlotsWidget
+
 
 class MainWindow(QMainWindow):
     start_requested = pyqtSignal(str, float, float, float)
@@ -22,9 +24,11 @@ class MainWindow(QMainWindow):
     pause_requested = pyqtSignal()
 
     def __init__(self, map_config: dict, robotino_config: dict):
+
         super().__init__()
 
         self._resume_pending = False
+
         self.setWindowTitle("Robotino")
         self.resize(900, 600)
 
@@ -86,7 +90,11 @@ class MainWindow(QMainWindow):
         layout.addWidget(panel)
         self.setCentralWidget(central)
 
+        self.motor_plots = MotorPlotsWidget()
+        layout.addWidget(self.motor_plots, 1)
+
     def on_start_clicked(self):
+
         duration = self.duration.value()
         speed = self.speed.value()
         angle = float(self.angle.value())
@@ -102,18 +110,26 @@ class MainWindow(QMainWindow):
         self.pause_button.setEnabled(True)
 
     def on_pause_clicked(self):
+
         self._resume_pending = True
         self.pause_requested.emit()
         self.pause_button.setEnabled(False)
 
     def on_reset_clicked(self):
+
+        # Сначала скрываем траекторию и очищаем след, затем запрашиваем
+        # сброс позиции, отключаем кнопку пауза и очищаем графики.
         self._resume_pending = False
         self.trajectory.hide()
         self.robotino_path.clear()
+
         self.reset_requested.emit()
+
         self.pause_button.setEnabled(False)
+        self.motor_plots.clear()
 
     def on_hide_robotino_clicked(self):
+
         visible = not self.robotino.isVisible()
         self.robotino.setVisible(visible)
         self.hide_robotino_button.setText(
@@ -121,6 +137,12 @@ class MainWindow(QMainWindow):
         )
 
     def update_robotino_position(self, x: float, y: float):
+
         self._robotino_position = (x, y)
         self.robotino.set_pose(x, y, 0.0)
         self.robotino_path.append_position(x, y)
+
+    def update_motor_plots(self, msg):
+
+        self.speed_plots.append_state(msg)
+        self.current_plots.append_state(msg)

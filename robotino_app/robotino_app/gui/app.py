@@ -35,6 +35,9 @@ def app_init() -> int:
         window.start_requested.connect(node.start_run)
         window.reset_requested.connect(node.reset_position)
         window.pause_requested.connect(node.pause_run)
+
+        node.on_state_received = window.motor_plots.append_state
+
         node.on_position_changed = window.update_robotino_position
 
         def spin_ros():
